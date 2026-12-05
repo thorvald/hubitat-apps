@@ -1,6 +1,6 @@
 def setVersion() {
     state.name = 'Afar Room'
-    state.version = '1.0.2'
+    state.version = '1.0.3'
 }
 
 definition(
@@ -169,7 +169,7 @@ def timeoutDurations() {
         return [beforeWarning: warnTime != null ? (warnTime as Integer) : 60, beforeOff: 30]
     }
     if (childApps.any { child -> child.hasMotionSensors() }) {
-        return [beforeWarning: 10 * 60, beforeOff: 2 * 60]
+        return [beforeWarning: 30 * 60, beforeOff: 5 * 60]
     }
     return [beforeWarning: 110 * 60, beforeOff: 10 * 60]
 }
