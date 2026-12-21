@@ -1,6 +1,6 @@
 def setVersion() {
     state.name = 'Afar Room Child'
-    state.version = '1.0.3'
+    state.version = '1.0.4'
 }
 
 definition(
@@ -95,6 +95,10 @@ def mainPage() {
                 multiple: true,
                 submitOnChange: true
             )
+            input('hueScene', 'device.hueBridgeScene',
+                title: 'Hue scene to activate when button 1 is held',
+                required: false
+            )
             input('motions', 'capability.motionSensor',
                 title: 'Select sensor(s)',
                 multiple: true,
@@ -188,7 +192,19 @@ def isOn() {
     return on
 }
 
+boolean inSceneMode() {
+    return state.sceneActive && hueScene
+}
+
 def buttonAction(evt) {
+    if (evt.name == 'held' && evt.integerValue == 1 && hueScene) {
+        hueScene.push(1)
+        state.sceneActive = true
+        state.unwarn = false
+        return
+    }
+    state.sceneActive = false
+
     if (evt.integerValue == 1) {
         if (evt.name == 'pushed') {
             lightOn(30)
@@ -214,7 +230,7 @@ def buttonAction(evt) {
 }
 
 def buttonHandler(evt) {
-    if (evt.name != 'pushed' && evt.name != 'doubleTapped' && evt.name != 'held' && evt.name != 'released') {
+    if (evt.name != 'pushed' && evt.name != 'doubleTapped' && evt.name != 'held') {
         return
     }
     logDebug("child button ${evt.integerValue} ${evt.name}")
@@ -240,7 +256,7 @@ def motionHandler(evt) {
             def warnwake = state.unwarn
             logDebug("Warnwake ${warnwake}")
             parent.active()
-            if (!warnwake && (alwaysMotion || location.mode != 'Day')) {
+            if (!inSceneMode() && !warnwake && (alwaysMotion || location.mode != 'Day')) {
                 lightOn((minimumLight != null) ? minimumLight.toInteger() : 1)
             }
         }
@@ -260,6 +276,9 @@ def lightHandler(evt) {
 }
 
 def motionTimerWarn() {
+    if (inSceneMode()) {
+        return
+    }
     logDebug('Warn')
     lights.each { light ->
         if (light.currentValue('switch') == 'on') {
@@ -273,11 +292,17 @@ def motionTimerWarn() {
 }
 
 def motionTimerOff() {
+    if (inSceneMode()) {
+        return
+    }
     logDebug('Off')
     lightOff()
 }
 
 def motionTimerUnwarn() {
+    if (inSceneMode()) {
+        return
+    }
     logDebug('Unwarn')
     lights.each { light ->
         if (light.currentValue('switch') == 'on') {

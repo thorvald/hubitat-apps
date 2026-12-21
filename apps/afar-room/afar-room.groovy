@@ -1,6 +1,6 @@
 def setVersion() {
     state.name = 'Afar Room'
-    state.version = '1.0.3'
+    state.version = '1.0.4'
 }
 
 definition(
@@ -134,7 +134,7 @@ def indicator(hue, level) {
 }
 
 def buttonHandler(evt) {
-    if (evt.name != 'pushed' && evt.name != 'doubleTapped' && evt.name != 'held' && evt.name != 'released') {
+    if (evt.name != 'pushed' && evt.name != 'doubleTapped' && evt.name != 'held') {
         return
     }
 
