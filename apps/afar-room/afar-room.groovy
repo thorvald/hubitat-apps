@@ -1,6 +1,6 @@
 def setVersion() {
     state.name = 'Afar Room'
-    state.version = '1.0.4'
+    state.version = '1.0.5'
 }
 
 definition(
@@ -96,6 +96,11 @@ def mainPage() {
                     description: 'Warn Time',
                     submitOnChange: true
                 )
+                input('hueScenes', 'device.hueBridgeScene',
+                    title: 'Hue scenes to play dynamically when any button is held',
+                    multiple: true,
+                    required: false
+                )
             }
 
             section(getFormat('header-green', 'Master switch')) {
@@ -181,7 +186,20 @@ def clearLightTimers() {
     state.warned = false
 }
 
+boolean inSceneMode() {
+    return state.sceneActive && hueScenes
+}
+
 def anyButtonPressed(evt) {
+    if (evt.name == 'held' && hueScenes) {
+        state.sceneActive = true
+        clearLightTimers()
+        childApps.each { child -> child.clearWarning() }
+        hueScenes.each { scene -> scene.push(2) }
+        return
+    }
+    state.sceneActive = false
+
     def turnsLightsOn = (evt.integerValue == 1 && (evt.name == 'pushed' || evt.name == 'doubleTapped')) ||
         (evt.integerValue == 3 && evt.name == 'pushed')
     if (!turnsLightsOn && !isOn()) {

@@ -1,6 +1,6 @@
 def setVersion() {
     state.name = 'Afar Room Child'
-    state.version = '1.0.4'
+    state.version = '1.0.5'
 }
 
 definition(
@@ -95,10 +95,6 @@ def mainPage() {
                 multiple: true,
                 submitOnChange: true
             )
-            input('hueScene', 'device.hueBridgeScene',
-                title: 'Hue scene to activate when button 1 is held',
-                required: false
-            )
             input('motions', 'capability.motionSensor',
                 title: 'Select sensor(s)',
                 multiple: true,
@@ -192,19 +188,11 @@ def isOn() {
     return on
 }
 
-boolean inSceneMode() {
-    return state.sceneActive && hueScene
+def clearWarning() {
+    state.unwarn = false
 }
 
 def buttonAction(evt) {
-    if (evt.name == 'held' && evt.integerValue == 1 && hueScene) {
-        hueScene.push(1)
-        state.sceneActive = true
-        state.unwarn = false
-        return
-    }
-    state.sceneActive = false
-
     if (evt.integerValue == 1) {
         if (evt.name == 'pushed') {
             lightOn(30)
@@ -235,7 +223,7 @@ def buttonHandler(evt) {
     }
     logDebug("child button ${evt.integerValue} ${evt.name}")
 
-    if (evt.integerValue == 2 && evt.name == 'pushed') {
+    if (evt.integerValue == 2 && evt.name == 'pushed' && !parent.inSceneMode()) {
         buttonAction(evt)
     } else if (evt.integerValue == 2 && evt.name == 'doubleTapped') {
         logDebug('Double Off')
@@ -256,7 +244,7 @@ def motionHandler(evt) {
             def warnwake = state.unwarn
             logDebug("Warnwake ${warnwake}")
             parent.active()
-            if (!inSceneMode() && !warnwake && (alwaysMotion || location.mode != 'Day')) {
+            if (!parent.inSceneMode() && !warnwake && (alwaysMotion || location.mode != 'Day')) {
                 lightOn((minimumLight != null) ? minimumLight.toInteger() : 1)
             }
         }
@@ -276,7 +264,7 @@ def lightHandler(evt) {
 }
 
 def motionTimerWarn() {
-    if (inSceneMode()) {
+    if (parent.inSceneMode()) {
         return
     }
     logDebug('Warn')
@@ -292,7 +280,7 @@ def motionTimerWarn() {
 }
 
 def motionTimerOff() {
-    if (inSceneMode()) {
+    if (parent.inSceneMode()) {
         return
     }
     logDebug('Off')
@@ -300,7 +288,7 @@ def motionTimerOff() {
 }
 
 def motionTimerUnwarn() {
-    if (inSceneMode()) {
+    if (parent.inSceneMode()) {
         return
     }
     logDebug('Unwarn')

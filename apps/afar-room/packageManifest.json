@@ -1,9 +1,9 @@
 {
   "packageName": "Afar Room",
   "author": "Thorvald Natvig",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "dateReleased": "2026-12-21",
-  "releaseNotes": "Hold button 1 on a local or master switch to activate each child's optional Hue scene. Automatic lighting pauses for that child until another button action. Button releases are ignored.",
+  "releaseNotes": "After updating, reselect your Hue scenes in the Afar Room parent app. Holding any local or master button starts all selected scenes dynamically and pauses automatic lighting for the entire room until the next press or double-tap.",
   "apps": [
     {
       "id": "cfaf60d8-59f3-42d3-9af6-afc919a028fb",
