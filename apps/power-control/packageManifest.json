@@ -2,9 +2,9 @@
   "packageName": "Power Control",
   "minimumHEVersion": "2.2.9",
   "author": "Thorvald Natvig",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "dateReleased": "2026-12-29",
-  "releaseNotes": "Initial release. Select a power switch and one or more thermostats. Every 60 seconds by default, Power Control sets any mismatched thermostats to Auto when the switch is on or Off when it is off.",
+  "releaseNotes": "The new Enable Power Control setting lets you pause polling without changing thermostat modes. When you re-enable the app, it checks the switch immediately and resumes polling. Existing installations stay enabled.",
   "apps": [
     {
       "id": "6220e665-bdd1-4193-bf88-a54c70230041",

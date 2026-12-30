@@ -1,6 +1,6 @@
 import groovy.transform.Field
 
-@Field static final String VERSION = '1.0.0'
+@Field static final String VERSION = '1.0.1'
 @Field static final int POLL_SECONDS = 60
 
 definition(
@@ -18,6 +18,7 @@ definition(
 
 preferences {
     section("Power Control ${VERSION}") {
+        input 'enabled', 'bool', title: 'Enable Power Control', defaultValue: true
         input 'powerSwitch', 'capability.switch', title: 'Power switch (on = Auto, off = Off)',
             multiple: false, required: true, showFilter: true
         input 'thermostats', 'capability.thermostat', title: 'Thermostats with Auto and Off modes',
@@ -39,7 +40,7 @@ void updated() {
 void initialize() {
     if (settings.logEnable) {
         runIn(1800, 'logsOff', [misfire: 'ignore'])
-        logDebug "Debug logging enabled for 30 minutes. Checking power every ${settings.pollSeconds ?: POLL_SECONDS}s"
+        logDebug "Debug logging enabled for 30 minutes. Poll interval ${settings.pollSeconds ?: POLL_SECONDS}s"
     } else {
         unschedule('logsOff')
     }
@@ -53,10 +54,17 @@ void logsOff() {
 
 void hubStartupHandler() {
     // Give the switch driver a polling interval to report power after a hub restart.
-    scheduleNextCheck()
+    if (settings.enabled != false) {
+        scheduleNextCheck()
+    }
 }
 
 void checkPower() {
+    if (settings.enabled == false) {
+        unschedule('checkPower')
+        logDebug 'Power Control disabled'
+        return
+    }
     scheduleNextCheck()
     // Read the published switch. Calling Refresh on the Savant driver bypasses its holds.
     String power = settings.powerSwitch?.currentValue('switch', true)
