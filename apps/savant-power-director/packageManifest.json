@@ -1,0 +1,17 @@
+{
+  "packageName": "Savant Power Director",
+  "minimumHEVersion": "2.2.9",
+  "author": "Thorvald Natvig",
+  "version": "1.0.0",
+  "dateReleased": "2026-12-29",
+  "releaseNotes": "Initial release. On simulates mains and Off simulates battery immediately. Polling resumes control after the configured hold. Failed queries count as battery.",
+  "drivers": [
+    {
+      "id": "4e0eceb6-7601-4342-a78b-92f08b0dcbe2",
+      "name": "Savant Power Director",
+      "namespace": "thorvald",
+      "location": "https://raw.githubusercontent.com/thorvald/hubitat-apps/main/apps/savant-power-director/savant-power-director.groovy",
+      "required": true
+    }
+  ]
+}

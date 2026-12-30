@@ -24,6 +24,16 @@
       ],
       "location": "https://raw.githubusercontent.com/thorvald/hubitat-apps/main/apps/mitsubishi-comfort/packageManifest.json",
       "description": "Mitsubishi Comfort (Kumo Cloud) indoor units as thermostat devices, controlled through the Comfort cloud."
+    },
+    {
+      "name": "Savant Power Director",
+      "category": "Integrations",
+      "tags": [
+        "Energy Monitoring",
+        "LAN"
+      ],
+      "location": "https://raw.githubusercontent.com/thorvald/hubitat-apps/main/apps/savant-power-director/packageManifest.json",
+      "description": "Report mains or battery power through a Savant Power Director on the LAN, with a matching switch and configurable delays. The InfluxDB measurement is specific to this installation."
     }
   ]
 }
