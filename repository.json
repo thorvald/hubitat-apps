@@ -34,6 +34,16 @@
       ],
       "location": "https://raw.githubusercontent.com/thorvald/hubitat-apps/main/apps/savant-power-director/packageManifest.json",
       "description": "Report mains or battery power through a Savant Power Director on the LAN, with a matching switch and configurable delays. The InfluxDB measurement is specific to this installation."
+    },
+    {
+      "name": "Power Control",
+      "category": "Convenience",
+      "tags": [
+        "Automations & Groups",
+        "Climate Control"
+      ],
+      "location": "https://raw.githubusercontent.com/thorvald/hubitat-apps/main/apps/power-control/packageManifest.json",
+      "description": "Keep thermostats in Auto when a power switch is on and Off when it is off. Periodic checks retry missed changes after equipment restarts."
     }
   ]
 }

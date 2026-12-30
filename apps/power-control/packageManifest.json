@@ -1,0 +1,19 @@
+{
+  "packageName": "Power Control",
+  "minimumHEVersion": "2.2.9",
+  "author": "Thorvald Natvig",
+  "version": "1.0.0",
+  "dateReleased": "2026-12-29",
+  "releaseNotes": "Initial release. Select a power switch and one or more thermostats. Every 60 seconds by default, Power Control sets any mismatched thermostats to Auto when the switch is on or Off when it is off.",
+  "apps": [
+    {
+      "id": "6220e665-bdd1-4193-bf88-a54c70230041",
+      "name": "Power Control",
+      "namespace": "thorvald",
+      "location": "https://raw.githubusercontent.com/thorvald/hubitat-apps/main/apps/power-control/power-control.groovy",
+      "required": true,
+      "oauth": false,
+      "primary": true
+    }
+  ]
+}
