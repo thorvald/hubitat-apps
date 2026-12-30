@@ -2,7 +2,7 @@ import groovy.transform.Field
 import java.time.Duration
 import java.time.Instant
 
-@Field static final String VERSION = '1.0.0'
+@Field static final String VERSION = '1.0.1'
 @Field static final int POLL_SECONDS = 60
 @Field static final int BATTERY_MINUTES = 10
 @Field static final int MAINS_MINUTES = 5
@@ -40,33 +40,53 @@ metadata {
             defaultValue: BATTERY_MINUTES, range: '0..1440', required: true
         input name: 'mainsHold', type: 'number', title: 'Minutes before reporting mains (on)',
             defaultValue: MAINS_MINUTES, range: '0..1440', required: true
+        input name: 'logEnable', type: 'bool', title: 'Enable debug logging for 30 minutes', defaultValue: false
     }
 }
 
 void installed() {
-    initialize()
+    startPolling(false)
 }
 
 void updated() {
-    initialize()
+    startPolling(false)
 }
 
 void initialize() {
+    startPolling(true)
+}
+
+private void startPolling(boolean immediate) {
     unschedule()
     updateDataValue('driverVersion', VERSION)
     state.request = null
-    state.lastSample = null
-    state.candidate = null
+    if (!immediate) {
+        state.lastSample = null
+        state.candidate = null
+    }
+    if (settings.logEnable) {
+        runIn(1800, 'logsOff')
+        logDebug "Debug logging enabled for 30 minutes. Poll interval ${settings.pollInterval ?: POLL_SECONDS}s"
+    }
     if (settings.influxToken && settings.ipAddress) {
-        pollGrid()
+        pollGrid(immediate)
+    } else {
+        logDebug 'Waiting for the Power Director address and InfluxDB token'
     }
 }
 
+void logsOff() {
+    logDebug 'Turning off debug logging'
+    device.updateSetting('logEnable', [value: 'false', type: 'bool'])
+}
+
 void on() {
+    logDebug 'On command, simulating mains'
     publishSource('mains')
 }
 
 void off() {
+    logDebug 'Off command, simulating battery'
     publishSource('battery')
 }
 
@@ -76,15 +96,18 @@ private void publishSource(String source) {
     state.candidate = null
     String indicator = source == 'mains' ? 'on' : 'off'
     if (device.currentValue('powerSource') != source) {
+        logDebug "Reporting powerSource ${source}"
         sendEvent(name: 'powerSource', value: source)
     }
     if (device.currentValue('switch') != indicator) {
+        logDebug "Reporting switch ${indicator}"
         sendEvent(name: 'switch', value: indicator)
     }
 }
 
 private void observe(String source) {
     if (device.currentValue('powerSource') == source) {
+        logDebug "Still on ${source}" + (state.candidate ? ", cancelling ${state.candidate.source} hold" : '')
         state.candidate = null
         return
     }
@@ -96,19 +119,33 @@ private void observe(String source) {
     if (minutes == null) {
         minutes = source == 'battery' ? BATTERY_MINUTES : MAINS_MINUTES
     }
-    if (at - state.candidate.since >= (minutes as Long) * 60000L) {
+    Long elapsed = at - state.candidate.since
+    logDebug "Observed ${source} for ${elapsed.intdiv(1000)}s of the ${minutes}-minute hold"
+    if (elapsed >= (minutes as Long) * 60000L) {
         publishSource(source)
     }
 }
 
-void pollGrid() {
+void pollGrid(boolean immediate = false) {
     runIn(settings.pollInterval ?: POLL_SECONDS, 'pollGrid')
-    refresh()
+    queryGrid(immediate)
 }
 
 void refresh() {
+    queryGrid(true)
+}
+
+private void queryGrid(boolean immediate) {
     checkRequest()
-    if (state.request || !settings.ipAddress || !settings.influxToken) {
+    if (state.request) {
+        if (immediate) {
+            state.request = state.request + [immediate: true]
+            logDebug 'Using the query in progress for Refresh'
+        }
+        return
+    }
+    if (!settings.ipAddress || !settings.influxToken) {
+        logDebug 'Skipping query, missing address or token'
         return
     }
     Map params = [
@@ -123,7 +160,8 @@ void refresh() {
         followRedirects: false
     ]
     String id = UUID.randomUUID()
-    state.request = [id: id, sent: now()]
+    state.request = [id: id, sent: now(), immediate: immediate]
+    logDebug "Querying ${params.uri}${params.path} (request ${id}, immediate ${immediate})"
     try {
         asynchttpPost('gridReply', params, [requestId: id])
         runIn(TIMEOUT_SECONDS + 1, 'checkRequest')
@@ -141,17 +179,22 @@ void checkRequest() {
 void gridReply(resp, Map data) {
     checkRequest()
     if (!state.request || state.request.id != data.requestId) {
+        logDebug "Ignoring late reply to ${data.requestId}"
         return
     }
     Long sent = state.request.sent
-    state.request = null
     Map reading
     try {
+        logDebug "HTTP ${resp?.status} after ${now() - sent}ms (request ${data.requestId})"
         if (resp?.status != 200 || resp.hasError()) {
             failed("HTTP ${resp?.status}")
             return
         }
-        reading = parseReading(resp.data, sent)
+        String body = resp.data
+        if (settings.logEnable) {
+            logDebug "Grid response: ${body?.replace(settings.influxToken.trim(), '[redacted]')}"
+        }
+        reading = parseReading(body, sent)
     } catch (Exception ignored) { // groovylint-disable-line CatchException
         failed('unreadable grid data')
         return
@@ -160,30 +203,59 @@ void gridReply(resp, Map data) {
         failed('missing or stale grid data')
         return
     }
-    // A manual refresh may return the same sample. Never extend its lifetime.
+    // A fresh repeat can undo a simulated On/Off, but cannot extend the sample's lifetime.
     Map last = state.lastSample
     if (last && reading.time == last.time) {
         if (now() >= last.expires || reading.source != last.source) {
             failed('frozen grid data')
+            return
         }
-        return
+        if (!state.request.immediate) {
+            state.request = null
+            logDebug 'Ignoring duplicate sample'
+            return
+        }
+        reading = last
     }
-    state.lastSample = reading
     if (last && reading.time < last.time) {
+        if (!state.request.immediate) {
+            state.lastSample = reading
+        }
         failed('grid timestamp went backwards')
         return
     }
+    state.lastSample = reading
     state.queryFailed = false
-    observe(reading.source)
+    if (state.request.immediate) {
+        logDebug "Applying ${reading.source} immediately"
+        publishSource(reading.source)
+    } else {
+        state.request = null
+        observe(reading.source)
+    }
 }
 
 private void failed(String reason) {
+    boolean immediate = state.request.immediate
     state.request = null
+    if (immediate) {
+        logDebug "${reason}. Leaving the current power source unchanged."
+        return
+    }
+    String message = "${reason}. Counting as battery."
     if (!state.queryFailed) {
-        log.warn "${device.displayName}: ${reason}. Counting as battery."
+        log.warn "${device.displayName}: ${message}"
         state.queryFailed = true
+    } else {
+        logDebug message
     }
     observe('battery')
+}
+
+private void logDebug(String message) {
+    if (settings.logEnable) {
+        log.debug "${device.displayName}: ${message}"
+    }
 }
 
 private static Map parseReading(String body, Long sent) {
